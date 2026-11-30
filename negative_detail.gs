@@ -474,6 +474,22 @@ function NEG_installTrigger() {
 }
 
 
+function NEG_installWeeklyTrigger() {
+  NEG_removeTrigger();
+
+  ScriptApp.newTrigger("NEG_run")
+    .timeBased()
+    .onWeekDay(ScriptApp.WeekDay.MONDAY)
+    .atHour(9)
+    .create();
+
+  try {
+    SpreadsheetApp.getActiveSpreadsheet()
+      .toast("Weekly trigger set: every Monday at about 9 AM.", "Negative Detail", 8);
+  } catch (e) {}
+}
+
+
 function NEG_removeTrigger() {
   ScriptApp.getProjectTriggers().forEach(function(t) {
     if (t.getHandlerFunction() === "NEG_run") ScriptApp.deleteTrigger(t);
