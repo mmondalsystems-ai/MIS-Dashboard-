@@ -1721,6 +1721,21 @@ body {
 .pct-dash  { color:#ccc; }
 .date-pill { display:inline-block; background:var(--yellow2); color:#7B5800; border:1px solid var(--yellow3); border-radius:6px; padding:2px 7px; font-size:10px; font-weight:600; margin:1px 2px; }
 
+.fms-why-btn { margin-left:auto; align-self:center; background:#FFF1F1; color:var(--red); border:1.5px solid #F5C2C2; border-radius:10px; padding:8px 14px; font-size:12px; font-weight:700; cursor:pointer; }
+.fms-why-btn:hover { background:#FFE0E0; }
+.nr-overlay { position:fixed; inset:0; background:rgba(15,30,55,0.55); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px; }
+.nr-card { background:#fff; border-radius:16px; width:min(760px,100%); max-height:85vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,0.3); }
+.nr-head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 18px; background:linear-gradient(135deg,#B71C1C,#E53935); color:#fff; }
+.nr-head b { font-size:15px; }
+.nr-head small { display:block; font-size:11px; opacity:.9; margin-top:2px; }
+.nr-close { background:rgba(255,255,255,.2); border:0; color:#fff; width:30px; height:30px; border-radius:8px; font-size:16px; cursor:pointer; }
+.nr-body { padding:14px 18px 18px; overflow:auto; }
+.nr-table { width:100%; border-collapse:collapse; font-size:13px; }
+.nr-table th { text-align:left; background:#F3F6FB; color:#35507a; font-size:11px; text-transform:uppercase; letter-spacing:.5px; padding:9px 10px; }
+.nr-table td { padding:9px 10px; border-bottom:1px solid #EEF2F8; vertical-align:top; }
+.nr-table td.num, .nr-table th.num { text-align:center; white-space:nowrap; }
+.nr-table td.bad { color:var(--red); font-weight:700; }
+.nr-empty { padding:24px; text-align:center; color:#5b6b85; font-size:13px; }
 .fms-strip { display:flex; gap:12px; padding:16px 20px; background:#FAFBFF; border-bottom:1px solid #EEF4FB; flex-wrap:wrap; }
 .fms-mini { display:flex; flex-direction:column; align-items:center; background:var(--white); border-radius:12px; padding:10px 22px; min-width:90px; box-shadow:0 2px 8px rgba(13,71,161,0.06); border:1.5px solid var(--blue-pale); }
 .fms-mini-val { font-size:22px; font-weight:800; color:var(--blue-dark); }
@@ -4799,7 +4814,11 @@ function buildFmsSection(fms) {
         +'<div class="fms-mini-label">Not Done</div></div>'
       : '<div class="fms-mini score"><div class="fms-mini-val '+overTimeClass+'">'+overTimeScore+'</div>'
         +'<div class="fms-mini-label">Time Score</div></div>')
+    +(negativeTaskRows_(fms).length
+      ? '<button type="button" class="fms-why-btn" onclick="openFmsNegativeReason_()">Why negative? ('+negativeTaskRows_(fms).length+')</button>'
+      : '')
     +'</div>';
+  lastFmsForReason_ = fms;
 
   var table = '<div class="table-wrap"><table class="data-table"><thead><tr>'
     +'<th>Task</th><th style="text-align:center">Planned</th><th style="text-align:center">Actual</th>'
@@ -4833,6 +4852,52 @@ function buildFmsSection(fms) {
     +'</tbody></table></div>';
 
   return strip+table;
+}
+
+// ---- FMS negative reason: tasks where Actual is below Planned ----
+var lastFmsForReason_ = null;
+
+function negativeTaskRows_(fms) {
+  function n(v) { return parseFloat(String(v == null ? '' : v).replace(/,/g, '')) || 0; }
+  return ((fms && fms.tasks) || []).filter(function(r) {
+    return n(r.planned) > n(r.actual);
+  });
+}
+
+function openFmsNegativeReason_() {
+  var rows = negativeTaskRows_(lastFmsForReason_);
+  var old = document.getElementById('nrOverlay');
+  if (old) old.remove();
+
+  var body;
+  if (!rows.length) {
+    body = '<div class="nr-empty">No task with Actual below Planned.</div>';
+  } else {
+    body = '<table class="nr-table"><thead><tr><th>Task</th>'
+      + '<th class="num">Planned</th><th class="num">Actual</th></tr></thead><tbody>'
+      + rows.map(function(r) {
+          return '<tr><td>' + escapeHtml(r.task) + '</td>'
+            + '<td class="num">' + escapeHtml(r.planned) + '</td>'
+            + '<td class="num bad">' + escapeHtml(r.actual) + '</td></tr>';
+        }).join('')
+      + '</tbody></table>';
+  }
+
+  var wrap = document.createElement('div');
+  wrap.id = 'nrOverlay';
+  wrap.className = 'nr-overlay';
+  wrap.innerHTML = '<div class="nr-card">'
+    + '<div class="nr-head"><div><b>Why is the FMS score negative?</b>'
+    + '<small>Tasks where Actual is lower than Planned</small></div>'
+    + '<button type="button" class="nr-close" onclick="closeFmsNegativeReason_()">&#10005;</button></div>'
+    + '<div class="nr-body">' + body + '</div></div>';
+  wrap.addEventListener('click', function(e) { if (e.target === wrap) closeFmsNegativeReason_(); });
+  document.body.appendChild(wrap);
+}
+
+function closeFmsNegativeReason_() {
+  var el = document.getElementById('nrOverlay');
+  if (el) el.remove();
 }
 
 function getChecklistScore(cl) {
