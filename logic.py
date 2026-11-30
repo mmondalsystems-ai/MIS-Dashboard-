@@ -1634,3 +1634,35 @@ def getDepartmentMonthlyBacklog(periodLabel, departmentKey):
     result["averageFms"] = average_score_values([r["fmsScore"] for r in out])
     result["averageTime"] = average_time_score_values([r["timeScore"] for r in out])
     return result
+
+
+# ---------------- FMS negative detail ("Why negative?" popup) ----------------
+# Reads the "Negative Detail" sheet built by negative_detail.gs (table fms_negative_detail):
+# one row per late / not-done item with Project, Material, Stage, Planned and Actual date-time.
+
+def _detail_week_key(value):
+    return re.sub(r"[,;]", ",", normalize_week_label(value))
+
+
+def getFmsNegativeDetail(employeeName, weekLabel):
+    result = {"success": True, "available": True, "rows": []}
+    try:
+        bv = get_values("fms_negative_detail")
+    except Exception:
+        bv = None
+    if bv is None:
+        result["available"] = False
+        return result
+    ekey = norm_name(employeeName)
+    wkey = _detail_week_key(clean_week_label(weekLabel))
+    for rec in bv[1:]:
+        rec = list(rec) + [""] * (9 - len(rec))
+        if norm_name(rec[0]) != ekey or _detail_week_key(rec[1]) != wkey:
+            continue
+        result["rows"].append({
+            "sheet": s(rec[2]).strip(), "project": s(rec[3]).strip(),
+            "material": s(rec[4]).strip(), "stage": s(rec[5]).strip(),
+            "planned": s(rec[6]).strip(), "actual": s(rec[7]).strip(),
+            "status": s(rec[8]).strip(),
+        })
+    return result

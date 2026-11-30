@@ -1735,6 +1735,16 @@ body {
 .nr-table td { padding:9px 10px; border-bottom:1px solid #EEF2F8; vertical-align:top; }
 .nr-table td.num, .nr-table th.num { text-align:center; white-space:nowrap; }
 .nr-table td.bad { color:var(--red); font-weight:700; }
+.nr-main td { background:#FAFBFF; }
+.nr-sub-cell { padding:0 0 8px 0 !important; }
+.nr-sub { width:100%; border-collapse:collapse; font-size:12px; margin:4px 0 6px; }
+.nr-sub th { text-align:left; background:#EEF3FA; color:#4b6288; font-size:10px; text-transform:uppercase; letter-spacing:.4px; padding:6px 8px; }
+.nr-sub td { padding:6px 8px; border-bottom:1px solid #EEF2F8; }
+.nr-sub td.nowrap { white-space:nowrap; }
+.nr-tag { display:inline-block; padding:2px 8px; border-radius:20px; font-size:11px; font-weight:700; }
+.nr-tag.late { background:#FFF3E0; color:#E65100; }
+.nr-tag.nd { background:#FFEBEE; color:var(--red); }
+.nr-note { margin-top:10px; font-size:12px; color:#5b6b85; }
 .nr-empty { padding:24px; text-align:center; color:#5b6b85; font-size:13px; }
 .fms-strip { display:flex; gap:12px; padding:16px 20px; background:#FAFBFF; border-bottom:1px solid #EEF4FB; flex-wrap:wrap; }
 .fms-mini { display:flex; flex-direction:column; align-items:center; background:var(--white); border-radius:12px; padding:10px 22px; min-width:90px; box-shadow:0 2px 8px rgba(13,71,161,0.06); border:1.5px solid var(--blue-pale); }
@@ -4865,23 +4875,10 @@ function negativeTaskRows_(fms) {
 }
 
 function openFmsNegativeReason_() {
-  var rows = negativeTaskRows_(lastFmsForReason_);
+  var fms = lastFmsForReason_;
+  var rows = negativeTaskRows_(fms);
   var old = document.getElementById('nrOverlay');
   if (old) old.remove();
-
-  var body;
-  if (!rows.length) {
-    body = '<div class="nr-empty">No task with Actual below Planned.</div>';
-  } else {
-    body = '<table class="nr-table"><thead><tr><th>Task</th>'
-      + '<th class="num">Planned</th><th class="num">Actual</th></tr></thead><tbody>'
-      + rows.map(function(r) {
-          return '<tr><td>' + escapeHtml(r.task) + '</td>'
-            + '<td class="num">' + escapeHtml(r.planned) + '</td>'
-            + '<td class="num bad">' + escapeHtml(r.actual) + '</td></tr>';
-        }).join('')
-      + '</tbody></table>';
-  }
 
   var wrap = document.createElement('div');
   wrap.id = 'nrOverlay';
@@ -4890,9 +4887,74 @@ function openFmsNegativeReason_() {
     + '<div class="nr-head"><div><b>Why is the FMS score negative?</b>'
     + '<small>Tasks where Actual is lower than Planned</small></div>'
     + '<button type="button" class="nr-close" onclick="closeFmsNegativeReason_()">&#10005;</button></div>'
-    + '<div class="nr-body">' + body + '</div></div>';
+    + '<div class="nr-body" id="nrBody"></div></div>';
   wrap.addEventListener('click', function(e) { if (e.target === wrap) closeFmsNegativeReason_(); });
   document.body.appendChild(wrap);
+
+  renderFmsNegativeReason_(rows, null, false);
+
+  var employee = (fms && fms.total && fms.total.employeeName)
+    || (fms && fms.tasks && fms.tasks[0] && fms.tasks[0].employeeName) || '';
+  var week = (fms && fms.weekLabel) || '';
+  if (!employee || !week || !rows.length) return;
+
+  renderFmsNegativeReason_(rows, null, true);
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      renderFmsNegativeReason_(rows, (res && res.rows) || [], false);
+    })
+    .withFailureHandler(function() { renderFmsNegativeReason_(rows, null, false); })
+    .getFmsNegativeDetail(employee, week);
+}
+
+function renderFmsNegativeReason_(rows, details, loading) {
+  var body = document.getElementById('nrBody');
+  if (!body) return;
+
+  if (!rows.length) {
+    body.innerHTML = '<div class="nr-empty">No task with Actual below Planned.</div>';
+    return;
+  }
+
+  var byStage = {};
+  (details || []).forEach(function(d) {
+    var k = String(d.stage || '').trim().toLowerCase();
+    (byStage[k] = byStage[k] || []).push(d);
+  });
+
+  var html = '<table class="nr-table"><thead><tr><th>Task</th>'
+    + '<th class="num">Planned</th><th class="num">Actual</th></tr></thead><tbody>';
+
+  rows.forEach(function(r) {
+    html += '<tr class="nr-main"><td><b>' + escapeHtml(r.task) + '</b></td>'
+      + '<td class="num">' + escapeHtml(r.planned) + '</td>'
+      + '<td class="num bad">' + escapeHtml(r.actual) + '</td></tr>';
+
+    var items = byStage[String(r.task || '').trim().toLowerCase()];
+    if (items && items.length) {
+      html += '<tr><td colspan="3" class="nr-sub-cell"><table class="nr-sub"><thead><tr>'
+        + '<th>Project</th><th>Material</th><th>Planned</th><th>Actual</th><th>Status</th>'
+        + '</tr></thead><tbody>'
+        + items.map(function(d) {
+            var late = String(d.status).toLowerCase() === 'late';
+            return '<tr><td>' + escapeHtml(d.project) + '</td>'
+              + '<td>' + escapeHtml(d.material) + '</td>'
+              + '<td class="nowrap">' + escapeHtml(d.planned) + '</td>'
+              + '<td class="nowrap">' + (escapeHtml(d.actual) || '&mdash;') + '</td>'
+              + '<td><span class="nr-tag ' + (late ? 'late' : 'nd') + '">'
+              + escapeHtml(d.status) + '</span></td></tr>';
+          }).join('')
+        + '</tbody></table></td></tr>';
+    }
+  });
+
+  html += '</tbody></table>'
+    + (loading ? '<div class="nr-note">Loading project and material details...</div>' : '')
+    + (!loading && details && !details.length
+        ? '<div class="nr-note">Project / material details are not available for these tasks.</div>' : '');
+
+  body.innerHTML = html;
 }
 
 function closeFmsNegativeReason_() {
