@@ -4924,16 +4924,31 @@ function renderFmsNegativeReason_(rows, details, loading) {
   });
 
   var html = '<table class="nr-table"><thead><tr><th>Task</th>'
-    + '<th class="num">Planned</th><th class="num">Actual</th></tr></thead><tbody>';
+    + '<th class="num">Planned</th><th class="num">Actual</th>'
+    + '<th class="num">Late</th><th class="num">Not done</th></tr></thead><tbody>';
 
   rows.forEach(function(r) {
+    var found = byStage[String(r.task || '').trim().toLowerCase()];
+    var counts;
+    if (found && found.length) {
+      counts = { late: 0, nd: 0 };
+      found.forEach(function(d) {
+        if (String(d.status).toLowerCase() === 'late') counts.late++; else counts.nd++;
+      });
+    } else {
+      var nOf = function(v) { return parseFloat(String(v == null ? '' : v).replace(/,/g, '')) || 0; };
+      var nd = nOf(r.planned) - nOf(r.actual) - nOf(r.overTime);
+      counts = { late: nOf(r.overTime), nd: nd > 0 ? nd : 0 };
+    }
     html += '<tr class="nr-main"><td><b>' + escapeHtml(r.task) + '</b></td>'
       + '<td class="num">' + escapeHtml(r.planned) + '</td>'
-      + '<td class="num bad">' + escapeHtml(r.actual) + '</td></tr>';
+      + '<td class="num bad">' + escapeHtml(r.actual) + '</td>'
+      + '<td class="num">' + counts.late + '</td>'
+      + '<td class="num bad">' + counts.nd + '</td></tr>';
 
     var items = byStage[String(r.task || '').trim().toLowerCase()];
     if (items && items.length) {
-      html += '<tr><td colspan="3" class="nr-sub-cell"><table class="nr-sub"><thead><tr>'
+      html += '<tr><td colspan="5" class="nr-sub-cell"><table class="nr-sub"><thead><tr>'
         + '<th>Project</th><th>Material</th><th>Planned</th><th>Actual</th><th>Status</th>'
         + '</tr></thead><tbody>'
         + items.map(function(d) {
