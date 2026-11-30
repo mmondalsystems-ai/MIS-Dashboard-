@@ -463,29 +463,13 @@ function NEG_installTrigger() {
 
   ScriptApp.newTrigger("NEG_run")
     .timeBased()
-    .everyDays(1)
-    .atHour(6)
-    .create();
-
-  try {
-    SpreadsheetApp.getActiveSpreadsheet()
-      .toast("Daily trigger set: Negative Detail rebuilds at about 6 AM.", "Negative Detail", 8);
-  } catch (e) {}
-}
-
-
-function NEG_installWeeklyTrigger() {
-  NEG_removeTrigger();
-
-  ScriptApp.newTrigger("NEG_run")
-    .timeBased()
     .onWeekDay(ScriptApp.WeekDay.MONDAY)
     .atHour(9)
     .create();
 
   try {
     SpreadsheetApp.getActiveSpreadsheet()
-      .toast("Weekly trigger set: every Monday at about 9 AM.", "Negative Detail", 8);
+      .toast("Weekly trigger set: Negative Detail rebuilds every Monday at about 9 AM.", "Negative Detail", 8);
   } catch (e) {}
 }
 
