@@ -33,7 +33,7 @@ const NEG_DEFAULT_COLS = { project: 2, item: 3 };
 
 const NEG_SHEET_COLS = {
   "Purchase IMS":  { project: 2, item: 3 },
-  "WO IMS":        { project: 2, item: 3 },
+  "WO IMS":        { project: 1, item: 2 },   // A = Project, B = Contractor
   "Purchase FMS":  { project: 8, item: 3 }
 };
 

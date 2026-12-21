@@ -4949,7 +4949,7 @@ function renderFmsNegativeReason_(rows, details, loading) {
     var items = byStage[String(r.task || '').trim().toLowerCase()];
     if (items && items.length) {
       html += '<tr><td colspan="5" class="nr-sub-cell"><table class="nr-sub"><thead><tr>'
-        + '<th>Project</th><th>Material</th><th>Planned</th><th>Actual</th><th>Status</th>'
+        + '<th>Project</th><th>Material / Contractor</th><th>Planned</th><th>Actual</th><th>Status</th>'
         + '</tr></thead><tbody>'
         + items.map(function(d) {
             var late = String(d.status).toLowerCase() === 'late';
