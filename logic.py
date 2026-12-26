@@ -258,6 +258,7 @@ HO_EMPLOYEE_NAMES = [
     "SRISTI DEY", "BHARTI TRIPATHI", "BHARTI (Admin)", "MANJARIKA DATTA", "BONDITA PHUKON",
     "SHRAYASHI SARKAR", "DEBASHREE BHAKAT", "PIYALI SAHA DAS", "KAUSIK GHOSH",
     "ABHRADEEP SINHA", "DEBASISH NATH", "SOURAV MONDAL", "ATANU JANA", "RAJAT DAS DEY", "SOMNATH MONDAL",
+    "DEBANJAN BHASKAR",
 ]
 PSF_ALLOWED = {"SAYANTANI BOSE": True, "SUDESHNA CHAKRABORTY": True, "LEEZA LAHA": True}
 FMS_OVERTIME_PENALTY_WEIGHT = 1.00
@@ -395,6 +396,34 @@ def get_all_available_weeks():
 
 # ---------------- department directory ----------------
 
+# Fixed department placement, applied on top of the Department sheet:
+# each name below is shown ONLY under the department given here.
+DEPARTMENT_NAME_OVERRIDES = {
+    "IPD": ["SOMNATH MONDAL"],
+    "HR & Admin": ["DEBANJAN BHASKAR"],
+}
+
+
+def _apply_department_overrides(result, display):
+    for dept_name, names in DEPARTMENT_NAME_OVERRIDES.items():
+        base = _dept_base(dept_name)
+        dkey = next((k for k in display if _dept_base(display[k]) == base), None)
+        if dkey is None:
+            dkey = norm_name(dept_name)
+            display[dkey] = dept_name
+            result["byDepartment"][dkey] = []
+        for name in names:
+            nkey = norm_name(name)
+            for k, members in result["byDepartment"].items():
+                if k != dkey:
+                    result["byDepartment"][k] = [m for m in members if norm_name(m) != nkey]
+            if not any(norm_name(m) == nkey for m in result["byDepartment"][dkey]):
+                result["byDepartment"][dkey].append(name)
+    for k in [k for k, v in result["byDepartment"].items() if not v and k in display]:
+        del result["byDepartment"][k]
+        del display[k]
+
+
 def getDepartmentDirectory():
     result = {"success": True, "sheetFound": False, "sheetName": "", "departments": [],
               "byDepartment": {}, "rowCount": 0, "message": ""}
@@ -434,6 +463,7 @@ def getDepartmentDirectory():
             result["byDepartment"][dkey].append(name)
             result["rowCount"] += 1
 
+    _apply_department_overrides(result, display)
     for dkey in display:
         result["departments"].append({"key": dkey, "name": display[dkey]})
         result["byDepartment"][dkey].sort(key=lambda x: x.casefold())
